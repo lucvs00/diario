@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f3f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121416" media="(prefers-color-scheme: dark)">
+<!-- A página só conversa com o GitHub (e com ela mesma, no teste local): a chave não tem para onde vazar. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self' https://api.github.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Diário</title>
+<style>
+  :root{
+    color-scheme:light;
+    --page:#f3f5f7; --surface-1:#ffffff; --line:#e3e7eb; --grid:#edf0f3;
+    --text-primary:#191919; --text-secondary:#5f6871; --text-faint:#8b949c;
+    --series-1:#257de0; --series-2:#f47230; --series-fill:rgba(37,125,224,.14); --series-fill-soft:rgba(37,125,224,.06);
+    --warn:#a35200;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      color-scheme:dark;
+      --page:#121416; --surface-1:#191919; --line:#2b2f33; --grid:#24282b;
+      --text-primary:#efefef; --text-secondary:#9c9c9c; --text-faint:#73797f;
+      --series-1:#338ced; --series-2:#e76624; --series-fill:rgba(51,140,237,.2); --series-fill-soft:rgba(51,140,237,.08);
+      --warn:#e0a458;
+    }
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{background:var(--page);color:var(--text-primary);font-family:var(--sans);font-size:16px;line-height:1.45;
+    -webkit-font-smoothing:antialiased;padding:max(18px,env(safe-area-inset-top)) 18px max(28px,env(safe-area-inset-bottom))}
+  .wrap{max-width:520px;margin:0 auto}
+  [hidden]{display:none!important}
+  button,input{font:inherit;color:inherit}
+  button{cursor:pointer}
+  :focus-visible{outline:2px solid var(--series-1);outline-offset:2px}
+
+  .topo{display:flex;justify-content:space-between;align-items:center;margin-bottom:26px}
+  .topo .nome{font-size:14px;color:var(--text-secondary);font-weight:500}
+  .quieto{background:none;border:none;color:var(--text-secondary);font-size:14px;padding:8px 0 8px 12px}
+
+  .ultima .rotulo{font-size:14px;color:var(--text-secondary);margin-bottom:4px}
+  .ultima h1{font-size:34px;line-height:1.12;font-weight:650;letter-spacing:-.6px}
+  .ultima .ha{font-size:22px;color:var(--text-secondary);margin-top:4px;font-weight:450}
+  .estado{font-size:19px;line-height:1.4;margin:22px 0 24px;max-width:26em}
+
+  .numeros{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;border-top:1px solid var(--line);padding-top:16px;margin-bottom:22px}
+  .numeros dt{font-size:13px;color:var(--text-secondary);margin-bottom:2px}
+  .numeros dd{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.25}
+  .numeros dd small{display:block;font-size:13px;font-weight:400;color:var(--text-secondary)}
+
+  .cartao{background:var(--surface-1);border:1px solid var(--line);border-radius:14px;padding:14px 12px 8px;margin-bottom:22px}
+  .cab{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:0 4px 8px}
+  .cab .t{font-size:13px;color:var(--text-secondary)}
+  .cab .leitura{font-size:14px;font-variant-numeric:tabular-nums;text-align:right}
+  .cab .leitura b{font-weight:650}
+  svg{display:block;width:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+  svg text{font-family:var(--sans);font-size:11px;fill:var(--text-faint);font-variant-numeric:tabular-nums}
+
+  h2{font-size:14px;font-weight:500;color:var(--text-secondary);margin-bottom:6px}
+  .doses{list-style:none;margin-bottom:24px}
+  .doses li{display:grid;grid-template-columns:4.2em 1fr auto;gap:8px;align-items:baseline;padding:11px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+  .doses li:first-child{border-top:none}
+  .doses .h{color:var(--text-secondary)}
+  .doses .q{font-weight:600}
+  .doses .a{color:var(--text-secondary);font-size:14px}
+  .vazio{color:var(--text-secondary);padding:10px 0 24px}
+
+  .pe{font-size:13px;color:var(--text-secondary);line-height:1.55}
+  .pe .linha{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+  .botao{background:var(--surface-1);border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-size:15px;font-weight:500}
+  .botao.cheio{background:var(--text-primary);color:var(--page);border-color:var(--text-primary);width:100%;padding:14px 16px;font-size:16px}
+  .botao:disabled{opacity:.55}
+
+  .aviso{background:var(--surface-1);border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:10px;padding:12px 14px;margin-bottom:20px;font-size:15px}
+  .aviso b{display:block;margin-bottom:2px}
+
+  .entrada h1{font-size:26px;line-height:1.2;font-weight:650;letter-spacing:-.3px;margin-bottom:10px}
+  .entrada p{color:var(--text-secondary);margin-bottom:22px;max-width:30em}
+  .campo{display:block;margin-bottom:16px}
+  .campo span{display:block;font-size:14px;color:var(--text-secondary);margin-bottom:6px}
+  .campo input{width:100%;background:var(--surface-1);border:1px solid var(--line);border-radius:10px;padding:13px 14px;font-size:16px}
+  .campo small{display:block;font-size:13px;color:var(--text-faint);margin-top:6px}
+
+  .doses li{grid-template-columns:4.2em 1fr auto auto}
+  .doses .x{background:none;border:none;color:var(--text-faint);font-size:20px;line-height:1;padding:4px 0 4px 10px}
+  .painel{padding:16px 14px 14px}
+  .grupo{margin-bottom:16px}
+  .grupo .rot{display:block;font-size:13px;color:var(--text-secondary);margin-bottom:7px}
+  .seg{display:flex;flex-wrap:wrap;gap:8px}
+  .seg button{background:var(--page);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:15px;min-width:52px;font-variant-numeric:tabular-nums}
+  .seg button.on{background:var(--text-primary);color:var(--page);border-color:var(--text-primary);font-weight:600}
+  .grupo input{margin-top:8px;background:var(--page);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;width:9em}
+  .previa{font-size:15px;line-height:1.5;margin-bottom:14px}
+  .previa b{font-weight:650}
+  .painel .quieto{display:block;width:100%;text-align:center;padding:12px 0 2px}
+  .legenda{display:flex;gap:16px;font-size:12px;color:var(--text-secondary);padding:6px 4px 4px}
+  .legenda i{display:inline-block;width:18px;border-top:2px dashed;vertical-align:middle;margin-right:6px}
+  .feito{font-size:14px;color:var(--text-secondary);margin:-8px 0 18px}
+  #btRegistrar{margin-bottom:22px}
+  .esqueleto{height:14px;border-radius:7px;background:var(--line);margin-bottom:12px}
+  @media (prefers-reduced-motion: no-preference){ .esqueleto{animation:pulsa 1.2s ease-in-out infinite alternate} }
+  @keyframes pulsa{from{opacity:.45}to{opacity:1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Primeira vez: onde está a base e a chave que abre -->
+  <section class="entrada" id="telaEntrada" hidden>
+    <h1>Ligar este aparelho à base</h1>
+    <p>A chave fica guardada só neste navegador e só é enviada ao GitHub. Ela precisa ler e escrever o conteúdo deste repositório, e nada mais.</p>
+    <label class="campo"><span>Repositório</span>
+      <input id="inRepo" type="text" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="usuario/repositorio">
+    </label>
+    <label class="campo"><span>Chave</span>
+      <input id="inChave" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off">
+      <small>Cole a chave criada no GitHub. Ela não aparece na tela.</small>
+    </label>
+    <div class="aviso" id="erroEntrada" hidden></div>
+    <button class="botao cheio" id="btEntrar">Guardar e abrir</button>
+  </section>
+
+  <!-- A tela -->
+  <section id="telaPrincipal" hidden>
+    <div class="topo">
+      <span class="nome">Diário</span>
+      <button class="quieto" id="btChave">Trocar a chave</button>
+    </div>
+
+    <div class="aviso" id="erro" hidden></div>
+
+    <div id="carregando">
+      <div class="esqueleto" style="width:30%"></div>
+      <div class="esqueleto" style="width:78%;height:34px"></div>
+      <div class="esqueleto" style="width:44%;height:22px"></div>
+    </div>
+
+    <div id="conteudo" hidden>
+      <div class="ultima">
+        <div class="rotulo">Última dose</div>
+        <h1 id="ultQual"></h1>
+        <div class="ha" id="ultHa"></div>
+      </div>
+      <p class="estado" id="estado"></p>
+
+      <dl class="numeros">
+        <div><dt>Agora</dt><dd id="nAgora"></dd></div>
+        <div><dt>Próximo pico</dt><dd id="nPico"></dd></div>
+        <div><dt>Últimas 24 h</dt><dd id="nDia"></dd></div>
+      </dl>
+
+      <div class="cartao">
+        <div class="cab"><span class="t">Concentração estimada, ng/mL</span><span class="leitura" id="leitura"></span></div>
+        <svg id="grafico" role="img" aria-label="Curva estimada de concentração: passado e projeção"></svg>
+        <div class="legenda" id="legenda" hidden><span><i style="border-color:var(--series-1)"></i>sem a dose</span><span><i style="border-color:var(--series-2)"></i>com a dose</span></div>
+      </div>
+
+      <button class="botao cheio" id="btRegistrar">Registrar dose</button>
+      <p class="feito" id="feito" hidden></p>
+      <div class="cartao painel" id="painel" hidden>
+        <div class="grupo"><span class="rot">Forma</span><div class="seg" id="segForma"></div></div>
+        <div class="grupo"><span class="rot">Dose, em mg</span><div class="seg" id="segMg"></div>
+          <input id="inMg" type="number" inputmode="decimal" min="1" max="500" step="any" aria-label="Outra dose, em mg" placeholder="outra" hidden></div>
+        <div class="grupo"><span class="rot">Quando tomei</span><div class="seg" id="segQuando"></div>
+          <input id="inHora" type="time" aria-label="Horário em que tomei" hidden></div>
+        <p class="previa" id="previa"></p>
+        <div class="aviso" id="erroReg" hidden></div>
+        <button class="botao cheio" id="btConfirmar"></button>
+        <button class="quieto" id="btCancelar">Cancelar</button>
+      </div>
+
+      <h2>Doses das últimas 24 h</h2>
+      <ul class="doses" id="doses"></ul>
+      <p class="vazio" id="semDoses" hidden>Nenhuma dose nas últimas 24 h.</p>
+    </div>
+
+    <div class="pe">
+      <div class="linha"><span id="lido"></span><button class="botao" id="btAtualizar">Atualizar</button></div>
+      <p>Curva de modelo, com parâmetros médios. O confiável é o tempo (quando sobe, quando cai), não o valor. Aqui só se registra dose; o resto continua pelo computador.</p>
+    </div>
+  </section>
+
+</div>
+
+<script>
+'use strict';
+const VERSAO = 'cel-0.2';
+
+/* ---------- Modelo: o mesmo da tela do computador (v1.5.0) ----------
+   Um compartimento, absorção e eliminação de primeira ordem.
+   IR = um pulso; LA = dois pulsos de meia dose, o segundo 4 h depois;
+   qualquer outra forma = liberação prolongada (22% imediata + 78% em rampa). */
+const KE = 0.28, KA = 1.0, ATRASO = 4.0;
+const AREA = 1 / KE - 1 / KA;
+function pulso(h, mg) { return h <= 0 ? 0 : mg * (Math.exp(-KE * h) - Math.exp(-KA * h)); }
+function rampa(h, ra, rb, inicio, dur) {
+  const t = h - inicio; if (t <= 0) return 0;
+  const b = (rb - ra) / dur, on = Math.min(t, dur);
+  const c = (ra / KE) * (1 - Math.exp(-KE * on)) + b * (on / KE - (1 - Math.exp(-KE * on)) / (KE * KE));
+  return AREA * KE * c * Math.exp(-KE * Math.max(0, t - dur));
+}
+const PROL = { imediata: 0.22, inicio: 0.5, sobe: 5.5, desce: 4.0, razao: 3 };
+function prolongada(h, mg) {
+  const resto = mg * (1 - PROL.imediata);
+  const r0 = resto / ((1 + PROL.razao) / 2 * PROL.sobe + PROL.razao / 2 * PROL.desce), r1 = r0 * PROL.razao;
+  return pulso(h, mg * PROL.imediata) + rampa(h, r0, r1, PROL.inicio, PROL.sobe) + rampa(h, r1, 0, PROL.inicio + PROL.sobe, PROL.desce);
+}
+const ehProlongada = (d) => d.forma !== 'IR' && d.forma !== 'LA';
+function parte(d, t) {
+  const h = (t - d.ms) / 3600000;
+  if (d.forma === 'IR') return pulso(h, d.mg);
+  if (d.forma === 'LA') return pulso(h, d.mg / 2) + pulso(h - ATRASO, d.mg / 2);
+  return prolongada(h, d.mg);
+}
+const JANELA = 40 * 3600000; // depois disso a dose já não pesa na curva
+function total(doses, t) { let c = 0; for (const d of doses) if (d.ms <= t && t - d.ms < JANELA) c += parte(d, t); return c; }
+function analisar(doses, agora) {
+  const cAgora = total(doses, agora), subindo = total(doses, agora + 60000) > cAgora;
+  let ant = cAgora, subiu = false, picoMs = null, picoVal = null;
+  for (let m = 2; m <= 780; m += 2) {
+    const c = total(doses, agora + m * 60000);
+    if (c > ant + 1e-6) subiu = true;
+    if (subiu && c < ant - 1e-6) { picoMs = agora + (m - 2) * 60000; picoVal = ant; break; }
+    ant = c;
+  }
+  return { cAgora, subindo, picoMs, picoVal };
+}
+
+/* ---------- Texto ---------- */
+const $ = (id) => document.getElementById(id);
+const p2 = (n) => String(n).padStart(2, '0');
+const num = (v) => v.toFixed(1).replace('.', ',');
+const hora = (ms) => { const d = new Date(ms); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+const mesmoDia = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+function quando(ms, agora) {
+  if (mesmoDia(ms, agora)) return 'às ' + hora(ms);
+  if (mesmoDia(ms, agora - 86400000)) return 'ontem às ' + hora(ms);
+  const d = new Date(ms); return 'em ' + p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + ' às ' + hora(ms);
+}
+function duracao(min) {
+  min = Math.max(0, Math.round(min));
+  if (min < 60) return min + ' min';
+  if (min < 48 * 60) { const h = Math.floor(min / 60), m = min % 60; return m ? h + ' h ' + p2(m) : h + ' h'; }
+  return Math.round(min / 1440) + ' dias';
+}
+const nomeForma = (f) => (f === 'IR' || f === 'LA') ? f : f.charAt(0) + f.slice(1).toLowerCase();
+const qual = (d) => nomeForma(d.forma) + ' ' + String(d.mg).replace('.', ',') + ' mg';
+function frase(a, doses, agora) {
+  if (a.cAgora < 0.05 && !a.picoMs) return 'Nada ativo na estimativa.';
+  if (a.picoMs) {
+    const min = (a.picoMs - agora) / 60000;
+    const longa = doses.some((d) => ehProlongada(d) && agora - d.ms < 14 * 3600000);
+    if (min <= 4) return 'No pico agora. Daqui em diante começa a descer.';
+    if (a.subindo && min > 120 && longa) return 'Subindo devagar, pela liberação prolongada. O platô chega em cerca de ' + duracao(min) + '.';
+    if (a.subindo) return 'Subindo. O pico chega em cerca de ' + duracao(min) + ', sem tomar mais nada.';
+    return 'Caindo agora, mas vem outra subida: novo pico em cerca de ' + duracao(min) + '.';
+  }
+  return a.subindo ? 'Subindo.' : 'Caindo, sem novo pico à frente.';
+}
+
+/* ---------- A base: leitura direta do repositório ---------- */
+const LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname); // teste: o GitHub de mentira responde na mesma origem
+const API = LOCAL ? location.origin : 'https://api.github.com';
+const guarda = {
+  get repo() { return localStorage.getItem('diario.repo') || ''; },
+  get chave() { return localStorage.getItem('diario.chave') || ''; },
+  salvar(repo, chave) { localStorage.setItem('diario.repo', repo); localStorage.setItem('diario.chave', chave); },
+  esquecer() { localStorage.removeItem('diario.repo'); localStorage.removeItem('diario.chave'); },
+};
+class Falha extends Error { constructor(tipo, msg) { super(msg); this.tipo = tipo; } }
+async function pedir(caminho, cru) {
+  let r;
+  try {
+    r = await fetch(API + '/repos/' + guarda.repo + caminho, { cache: 'no-store', headers: {
+      Authorization: 'Bearer ' + guarda.chave,
+      Accept: cru ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28' } });
+  } catch { throw new Falha('rede', 'Sem conexão com o GitHub. Confira a internet e toque em Atualizar.'); }
+  if (r.status === 401) throw new Falha('chave', 'O GitHub recusou a chave: ela está errada, venceu ou foi revogada.');
+  if (r.status === 403 || r.status === 429) throw new Falha('permissao', 'O GitHub recusou o pedido: a chave não tem permissão de leitura do conteúdo, ou houve pedidos demais em pouco tempo.');
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Falha('github', 'O GitHub respondeu com erro ' + r.status + '. Tente de novo em instantes.');
+  return cru ? r.text() : r.json();
+}
+const formasVistas = new Set();
+async function lerMes(am) {
+  const txt = await pedir('/contents/dados/' + am + '.jsonl', true);
+  if (txt == null) return null;
+  const doses = [];
+  for (const l of txt.split(/\r?\n/)) {
+    if (!l.trim()) continue;
+    let e; try { e = JSON.parse(l); } catch { continue; }
+    const ms = Date.parse(e.t);
+    if (e.tipo === 'dose' && typeof e.forma === 'string' && typeof e.mg === 'number' && e.mg > 0 && !Number.isNaN(ms))
+      { doses.push({ id: e.id, ms, forma: e.forma, mg: e.mg }); formasVistas.add(e.forma); }
+  }
+  return doses;
+}
+/* ---------- Escrita: acrescenta ou tira uma linha do arquivo do mês, como o servidor do computador faz ---------- */
+const deB64 = (b) => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, '')), (c) => c.charCodeAt(0)));
+const paraB64 = (t) => { let s = ''; for (const x of new TextEncoder().encode(t)) s += String.fromCharCode(x); return btoa(s); };
+async function mandar(metodo, caminho, corpo) {
+  let r;
+  try {
+    r = await fetch(API + '/repos/' + guarda.repo + caminho, { method: metodo, cache: 'no-store', body: corpo ? JSON.stringify(corpo) : undefined, headers: {
+      Authorization: 'Bearer ' + guarda.chave, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28',
+      ...(corpo ? { 'Content-Type': 'application/json' } : {}) } });
+  } catch { throw new Falha('rede', 'Sem conexão com o GitHub: nada foi gravado. Confira a internet e tente de novo.'); }
+  if (r.status === 401) throw new Falha('chave', 'O GitHub recusou a chave: ela está errada, venceu ou foi revogada. Nada foi gravado.');
+  if (r.status === 403 || r.status === 429) throw new Falha('permissao', 'O GitHub recusou: a chave não tem permissão de escrita no conteúdo. Nada foi gravado.');
+  let json = null; try { json = await r.json(); } catch {}
+  return { status: r.status, json };
+}
+// mudar(texto) devolve o texto novo do arquivo; se outro aparelho gravou no meio, lê de novo e repete.
+async function alterarMes(am, mudar, mensagem) {
+  const caminho = '/contents/dados/' + am + '.jsonl';
+  for (let vez = 0; vez < 4; vez++) {
+    const atual = await mandar('GET', caminho);
+    if (atual.status !== 200 && atual.status !== 404) throw new Falha('github', 'O GitHub respondeu com erro ' + atual.status + '. Nada foi gravado.');
+    const existe = atual.status === 200, sha = existe ? atual.json.sha : undefined;
+    const novo = mudar(existe ? deB64(atual.json.content) : '');
+    const r = novo.trim()
+      ? await mandar('PUT', caminho, { message: mensagem, content: paraB64(novo), ...(sha ? { sha } : {}) })
+      : await mandar('DELETE', caminho, { message: mensagem, sha });
+    if (r.status === 200 || r.status === 201) return;
+    if (r.status !== 409 && r.status !== 422) throw new Falha('github', 'O GitHub respondeu com erro ' + r.status + '. Nada foi gravado.');
+  }
+  throw new Falha('disputa', 'A base mudou várias vezes seguidas enquanto eu gravava. Nada foi gravado; tente de novo.');
+}
+function isoLocal(ms) {
+  const d = new Date(ms), o = -d.getTimezoneOffset(), a = Math.abs(o);
+  return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + 'T' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()) + (o >= 0 ? '+' : '-') + p2(Math.floor(a / 60)) + ':' + p2(a % 60);
+}
+function novoId() { const c = 'abcdefghijklmnopqrstuvwxyz0123456789'; return [...crypto.getRandomValues(new Uint8Array(8))].map((x) => c[x % 36]).join(''); }
+const resumo = (d) => 'dose ' + d.forma + ' ' + d.mg + ' mg · ' + isoLocal(d.ms).slice(8, 10) + '/' + isoLocal(d.ms).slice(5, 7) + ' ' + hora(d.ms);
+const linhasDe = (texto) => texto.split(/\r?\n/).filter((l) => l.trim());
+async function gravarDose(d) {
+  const ev = { id: novoId(), t: isoLocal(d.ms), reg: isoLocal(Date.now()), tipo: 'dose', forma: d.forma, mg: d.mg, v: VERSAO };
+  await alterarMes(ev.t.slice(0, 7), (texto) => {
+    const linhas = linhasDe(texto);
+    while (linhas.some((l) => l.includes('"id":"' + ev.id + '"'))) ev.id = novoId();
+    return linhas.concat([JSON.stringify(ev)]).join('\n') + '\n';
+  }, 'registro: ' + resumo(d));
+  return ev.id;
+}
+async function apagarDose(d) {
+  await alterarMes(isoLocal(d.ms).slice(0, 7), (texto) => {
+    const linhas = linhasDe(texto), i = linhas.findIndex((l) => { try { return JSON.parse(l).id === d.id; } catch { return false; } });
+    if (i < 0) throw new Falha('sumiu', 'Esse registro não está mais na base: alguém já apagou.');
+    linhas.splice(i, 1);
+    return linhas.length ? linhas.join('\n') + '\n' : '';
+  }, 'apaga: ' + resumo(d));
+}
+
+const anoMes = (d) => d.getFullYear() + '-' + p2(d.getMonth() + 1);
+async function lerDoses() {
+  const hoje = new Date(), antes = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
+  const atual = await lerMes(anoMes(hoje));
+  let doses = atual || [];
+  // O mês anterior entra nos dois primeiros dias (a curva olha 40 h para trás) ou se este mês não tem dose.
+  if (hoje.getDate() <= 2 || !doses.length) {
+    const anterior = await lerMes(anoMes(antes));
+    if (atual == null && anterior == null && (await pedir('', false)) == null)
+      throw new Falha('repositorio', 'Não achei o repositório "' + guarda.repo + '" com essa chave. Confira o nome e se a chave foi criada para ele.');
+    doses = doses.concat(anterior || []);
+  }
+  return doses.sort((a, b) => a.ms - b.ms);
+}
+
+/* ---------- Gráfico ---------- */
+const NS = 'http://www.w3.org/2000/svg';
+function el(nome, attrs, texto) {
+  const n = document.createElementNS(NS, nome);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (texto != null) n.textContent = texto;
+  return n;
+}
+let geo = null, toque = null;
+function desenhar(doses, agora, a, sim) {
+  const svg = $('grafico'), W = Math.max(280, svg.clientWidth || 320), H = 210;
+  const mL = 26, mR = 8, mT = 18, mB = 22, pW = W - mL - mR, pH = H - mT - mB;
+  const longa = doses.some((d) => ehProlongada(d) && agora - d.ms < 14 * 3600000);
+  const t0 = agora - 6 * 3600000, t1 = agora + (longa ? 12 : 8) * 3600000, vao = t1 - t0;
+  const N = 220, pts = [], ptsSim = [], comSim = sim ? doses.concat([sim]) : null; let max = 4;
+  for (let i = 0; i <= N; i++) { const t = t0 + vao * i / N, c = total(doses, t); pts.push([t, c]); if (c > max) max = c;
+    if (comSim && t >= sim.ms) { const cs = total(comSim, t); ptsSim.push([t, cs]); if (cs > max) max = cs; } }
+  const passo = max > 16 ? 10 : max > 8 ? 5 : 2;
+  max = Math.ceil(max * 1.12 / passo) * passo;
+  const X = (t) => mL + pW * (t - t0) / vao, Y = (c) => mT + pH * (1 - c / max);
+  geo = { t0, t1, vao, mL, pW, X, Y, W };
+
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H);
+  svg.replaceChildren();
+  for (let c = 0; c <= max; c += passo) {
+    svg.append(el('line', { x1: mL, x2: W - mR, y1: Y(c), y2: Y(c), stroke: 'var(--grid)', 'stroke-width': 1 }));
+    svg.append(el('text', { x: mL - 6, y: Y(c) + 4, 'text-anchor': 'end' }, String(c)));
+  }
+  for (let t = Math.ceil(t0 / 7200000) * 7200000; t <= t1; t += 7200000) {
+    if (X(t) < mL + 10 || X(t) > W - mR - 10) continue;
+    svg.append(el('text', { x: X(t), y: H - 6, 'text-anchor': 'middle' }, new Date(t).getHours() + 'h'));
+  }
+  // passado cheio, projeção tracejada: a parte à direita de "agora" é estimativa do que ainda vem
+  const xy = (p) => X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1);
+  const agoraPt = [agora, a.cAgora];
+  const pass = pts.filter((p) => p[0] <= agora).concat([agoraPt]), fut = [agoraPt].concat(pts.filter((p) => p[0] > agora));
+  const area = (ps) => 'M' + X(ps[0][0]).toFixed(1) + ',' + Y(0) + ' L' + ps.map(xy).join(' L') + ' L' + X(ps.at(-1)[0]).toFixed(1) + ',' + Y(0) + ' Z';
+  svg.append(el('path', { d: area(pass), fill: 'var(--series-fill)' }));
+  svg.append(el('path', { d: area(fut), fill: 'var(--series-fill-soft)' }));
+  svg.append(el('path', { d: 'M' + pass.map(xy).join(' L'), fill: 'none', stroke: 'var(--series-1)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+  svg.append(el('path', { d: 'M' + fut.map(xy).join(' L'), fill: 'none', stroke: 'var(--series-1)', 'stroke-width': 2, 'stroke-dasharray': '5 5', 'stroke-linecap': 'round' }));
+  if (ptsSim.length > 1)
+    svg.append(el('path', { d: 'M' + ptsSim.map(xy).join(' L'), fill: 'none', stroke: 'var(--series-2)', 'stroke-width': 2, 'stroke-dasharray': '5 5', 'stroke-linecap': 'round' }));
+  $('legenda').hidden = !sim;
+  // cada dose: um risco na base
+  for (const d of doses) if (d.ms >= t0 && d.ms <= t1)
+    svg.append(el('line', { x1: X(d.ms), x2: X(d.ms), y1: Y(0) - 7, y2: Y(0), stroke: 'var(--text-primary)', 'stroke-width': 2, 'stroke-linecap': 'round' }));
+  // agora
+  const xa = X(agora);
+  svg.append(el('line', { x1: xa, x2: xa, y1: mT - 4, y2: Y(0), stroke: 'var(--text-secondary)', 'stroke-width': 1, 'stroke-dasharray': '2 3' }));
+  svg.append(el('text', { x: xa, y: 10, 'text-anchor': 'middle', style: 'fill:var(--text-secondary)' }, 'agora'));
+  // próximo pico
+  if (a.picoMs && a.picoMs <= t1 && a.picoMs - agora > 10 * 60000) {
+    const px = X(a.picoMs), py = Y(a.picoVal);
+    svg.append(el('circle', { cx: px, cy: py, r: 4.5, fill: 'var(--surface-1)', stroke: 'var(--series-1)', 'stroke-width': 2 }));
+    // perto do "agora" o rótulo vai para a direita do ponto, para não encostar no rótulo de cima
+    const perto = px - xa < 64, cabe = px + 70 < W - mR;
+    svg.append(el('text', perto && cabe
+      ? { x: px + 9, y: py - 7, 'text-anchor': 'start', style: 'fill:var(--text-secondary)' }
+      : { x: Math.min(px, W - mR - 30), y: Math.max(py - 10, mT + 8), 'text-anchor': 'middle', style: 'fill:var(--text-secondary)' }, 'pico ' + hora(a.picoMs)));
+  }
+  svg.append(el('circle', { cx: xa, cy: Y(a.cAgora), r: 5, fill: 'var(--series-1)', stroke: 'var(--surface-1)', 'stroke-width': 2 }));
+  // leitura ao tocar ou passar o dedo
+  if (toque != null && toque >= t0 && toque <= t1) {
+    const c = total(doses, toque), x = X(toque);
+    svg.append(el('line', { x1: x, x2: x, y1: mT, y2: Y(0), stroke: 'var(--text-primary)', 'stroke-width': 1 }));
+    svg.append(el('circle', { cx: x, cy: Y(c), r: 5, fill: 'var(--text-primary)', stroke: 'var(--surface-1)', 'stroke-width': 2 }));
+    leitura(hora(toque), comSim && toque >= sim.ms ? total(comSim, toque) : c, comSim && toque >= sim.ms ? ' com a dose' : '');
+  } else leitura('agora', a.cAgora);
+}
+function leitura(rot, c, depois) { const b = document.createElement('b'); b.textContent = num(c); $('leitura').replaceChildren(rot + '  ', b, depois || ''); }
+
+/* ---------- Tela ---------- */
+let doses = [], lidoEm = null, lidoMs = null, lendo = false;
+function mostrar() {
+  if (lidoEm == null) return;
+  const agora = Date.now(), a = analisar(doses, agora);
+  const ult = doses.filter((d) => d.ms <= agora).at(-1);
+  if (!ult) {
+    $('ultQual').textContent = 'Nenhuma dose registrada';
+    $('ultHa').textContent = 'neste mês nem no anterior';
+  } else {
+    $('ultQual').textContent = qual(ult) + ' ' + quando(ult.ms, agora);
+    $('ultHa').textContent = 'há ' + duracao((agora - ult.ms) / 60000);
+  }
+  $('estado').textContent = frase(a, doses, agora);
+  $('nAgora').replaceChildren(num(a.cAgora), Object.assign(document.createElement('small'), { textContent: a.cAgora < 0.05 ? 'zerado' : a.subindo ? 'subindo' : 'caindo' }));
+  if (a.picoMs && a.picoMs - agora > 4 * 60000)
+    $('nPico').replaceChildren(num(a.picoVal), Object.assign(document.createElement('small'), { textContent: 'às ' + hora(a.picoMs) }));
+  else $('nPico').replaceChildren('nenhum', Object.assign(document.createElement('small'), { textContent: 'à frente' }));
+  const dia = doses.filter((d) => d.ms <= agora && agora - d.ms < 86400000);
+  const mg = dia.reduce((s, d) => s + d.mg, 0);
+  $('nDia').replaceChildren(String(mg).replace('.', ',') + ' mg', Object.assign(document.createElement('small'), { textContent: !dia.length ? 'nenhuma dose' : dia.length === 1 ? 'em 1 dose' : 'em ' + dia.length + ' doses' }));
+  const sim = rascunho ? { ms: quandoRascunho(agora), forma: rascunho.forma, mg: rascunho.mg } : null;
+  desenhar(doses, agora, a, sim && sim.mg > 0 ? sim : null);
+  if (rascunho) previa(a, sim, agora);
+  const ul = $('doses'); ul.replaceChildren();
+  for (const d of [...dia].reverse()) {
+    const li = document.createElement('li');
+    for (const [cl, tx] of [['h', hora(d.ms)], ['q', qual(d)], ['a', 'há ' + duracao((agora - d.ms) / 60000)]])
+      li.append(Object.assign(document.createElement('span'), { className: cl, textContent: tx }));
+    const x = Object.assign(document.createElement('button'), { className: 'x', textContent: '×' });
+    x.setAttribute('aria-label', 'Apagar ' + qual(d) + ' das ' + hora(d.ms));
+    x.onclick = () => pedirApagar(d);
+    li.append(x); ul.append(li);
+  }
+  $('semDoses').hidden = dia.length > 0; ul.hidden = dia.length === 0;
+  $('lido').textContent = 'Lido do GitHub às ' + hora(lidoEm) + ', em ' + (lidoMs / 1000).toFixed(1).replace('.', ',') + ' s';
+}
+async function atualizar() {
+  if (lendo) return; lendo = true;
+  $('btAtualizar').disabled = true; $('erro').hidden = true;
+  if (lidoEm == null) { $('carregando').hidden = false; $('conteudo').hidden = true; }
+  const ini = performance.now();
+  try {
+    doses = await lerDoses();
+    lidoMs = performance.now() - ini; lidoEm = Date.now();
+    $('carregando').hidden = true; $('conteudo').hidden = false;
+    mostrar();
+  } catch (e) {
+    $('carregando').hidden = true;
+    const cx = $('erro'), b = document.createElement('b');
+    b.textContent = lidoEm == null ? 'Não consegui ler a base' : 'Não consegui atualizar';
+    cx.replaceChildren(b, e instanceof Falha ? e.message : 'Erro inesperado: ' + e.message);
+    if (lidoEm != null) cx.append(' Mostrando a leitura das ' + hora(lidoEm) + '.');
+    cx.hidden = false;
+    if (lidoEm == null) $('lido').textContent = '';
+  } finally { lendo = false; $('btAtualizar').disabled = false; }
+}
+function abrir() {
+  const tem = guarda.repo && guarda.chave;
+  $('telaEntrada').hidden = !!tem; $('telaPrincipal').hidden = !tem;
+  if (tem) atualizar(); else { $('inRepo').value = guarda.repo; $('inChave').value = ''; }
+}
+$('btEntrar').onclick = () => {
+  const repo = $('inRepo').value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/+$/, ''), chave = $('inChave').value.trim();
+  const cx = $('erroEntrada');
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { cx.textContent = 'O repositório é escrito como usuario/repositorio.'; cx.hidden = false; return; }
+  if (!chave) { cx.textContent = 'Falta colar a chave.'; cx.hidden = false; return; }
+  cx.hidden = true; guarda.salvar(repo, chave); lidoEm = null; abrir();
+};
+$('btChave').onclick = () => {
+  if (!confirm('Apagar a chave deste aparelho? Para voltar a ler, será preciso colar uma chave de novo.')) return;
+  guarda.esquecer(); doses = []; lidoEm = null; abrir();
+};
+$('btAtualizar').onclick = atualizar;
+
+/* ---------- Registrar dose ---------- */
+let rascunho = null, gravando = false;
+const QUANDO = [['agora', 0], ['há 15 min', 15], ['há 30 min', 30], ['há 1 h', 60], ['outro horário', null]];
+const MGS = [5, 10, 15, 20];
+function quandoRascunho(agora) {
+  if (rascunho.min != null) return agora - rascunho.min * 60000;
+  const v = $('inHora').value; if (!v) return agora;
+  const [h, m] = v.split(':').map(Number), d = new Date(agora); d.setHours(h, m, 0, 0);
+  return d.getTime() > agora + 60000 ? d.getTime() - 86400000 : d.getTime(); // horário à frente = foi ontem
+}
+function botoes(caixa, itens, ativo, aoEscolher) {
+  caixa.replaceChildren(...itens.map(([rot, val]) => {
+    const b = Object.assign(document.createElement('button'), { textContent: rot, className: val === ativo ? 'on' : '' });
+    b.setAttribute('aria-pressed', val === ativo); b.onclick = () => aoEscolher(val); return b;
+  }));
+}
+function pintarPainel() {
+  const formas = ['IR', 'LA', ...[...formasVistas].filter((f) => f !== 'IR' && f !== 'LA')];
+  botoes($('segForma'), formas.map((f) => [nomeForma(f), f]), rascunho.forma, (f) => { rascunho.forma = f; pintarPainel(); });
+  const outra = !MGS.includes(rascunho.mg) || rascunho.outraMg;
+  botoes($('segMg'), [...MGS.map((m) => [String(m), m]), ['outra', 'outra']], outra ? 'outra' : rascunho.mg, (m) => {
+    if (m === 'outra') { rascunho.outraMg = true; rascunho.mg = Number($('inMg').value) || 0; } else { rascunho.outraMg = false; rascunho.mg = m; }
+    pintarPainel(); if (m === 'outra') $('inMg').focus();
+  });
+  $('inMg').hidden = !outra;
+  botoes($('segQuando'), QUANDO, rascunho.min, (v) => {
+    rascunho.min = v;
+    if (v == null && !$('inHora').value) $('inHora').value = hora(Date.now());
+    pintarPainel();
+  });
+  $('inHora').hidden = rascunho.min != null;
+  mostrar();
+}
+function previa(a, sim, agora) {
+  const cx = $('previa'), bt = $('btConfirmar'), ok = sim.mg > 0 && sim.mg <= 500;
+  bt.disabled = !ok || gravando;
+  bt.textContent = gravando ? 'Gravando…' : ok ? 'Registrar ' + qual(sim) + ' ' + quando(sim.ms, agora) : 'Escolha a dose';
+  if (!ok) { cx.textContent = ''; return; }
+  const b = analisar(doses.concat([sim]), agora), partes = [];
+  if (a.subindo && a.picoMs && a.picoMs - agora > 4 * 60000)
+    partes.push('A dose anterior ainda está subindo: o pico dela chega em cerca de ' + duracao((a.picoMs - agora) / 60000) + '.');
+  if (b.picoMs) partes.push('Com esta dose, o pico vai a ' + num(b.picoVal) + ' às ' + hora(b.picoMs) + '.');
+  else partes.push('Com esta dose a curva fica em ' + num(b.cAgora) + ' agora, já caindo.');
+  partes.push(a.picoMs && a.picoMs - agora > 4 * 60000 ? 'Sem ela, ' + num(a.picoVal) + ' às ' + hora(a.picoMs) + '.' : 'Sem ela, segue de ' + num(a.cAgora) + ' para baixo.');
+  cx.textContent = partes.join(' ');
+}
+function fecharPainel() { rascunho = null; $('painel').hidden = true; $('btRegistrar').hidden = false; $('erroReg').hidden = true; mostrar(); }
+$('btRegistrar').onclick = () => {
+  const ult = doses.at(-1);
+  rascunho = { forma: ult ? ult.forma : 'IR', mg: 10, min: 0, outraMg: false };
+  $('inMg').value = ''; $('inHora').value = ''; $('feito').hidden = true;
+  $('painel').hidden = false; $('btRegistrar').hidden = true; pintarPainel();
+};
+$('btCancelar').onclick = fecharPainel;
+$('inMg').oninput = () => { rascunho.mg = Number($('inMg').value.replace(',', '.')) || 0; mostrar(); };
+$('inHora').oninput = mostrar;
+function erroEm(cx, e) { cx.textContent = e instanceof Falha ? e.message : 'Erro inesperado: ' + e.message; cx.hidden = false; }
+$('btConfirmar').onclick = async () => {
+  if (gravando || !rascunho) return;
+  const d = { ms: quandoRascunho(Date.now()), forma: rascunho.forma, mg: rascunho.mg };
+  gravando = true; $('erroReg').hidden = true; mostrar();
+  try {
+    d.id = await gravarDose(d);
+    doses.push(d); doses.sort((x, y) => x.ms - y.ms);
+    gravando = false; fecharPainel();
+    $('feito').textContent = 'Gravado na base: ' + qual(d) + ' ' + quando(d.ms, Date.now()) + '.'; $('feito').hidden = false;
+  } catch (e) { gravando = false; erroEm($('erroReg'), e); mostrar(); }
+};
+async function pedirApagar(d) {
+  if (gravando || !confirm('Apagar da base?\n\n' + qual(d) + ' ' + quando(d.ms, Date.now()))) return;
+  gravando = true; $('erro').hidden = true;
+  try {
+    await apagarDose(d);
+    doses = doses.filter((x) => x !== d);
+    $('feito').textContent = 'Apagado da base: ' + qual(d) + ' ' + quando(d.ms, Date.now()) + '.'; $('feito').hidden = false;
+  } catch (e) { const b = document.createElement('b'); b.textContent = 'Não apaguei'; erroEm($('erro'), e); $('erro').prepend(b); }
+  gravando = false; mostrar();
+}
+
+const svg = $('grafico');
+function aoTocar(ev) {
+  if (!geo) return;
+  const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) * geo.W / r.width;
+  toque = x < geo.mL || x > geo.mL + geo.pW ? null : geo.t0 + geo.vao * (x - geo.mL) / geo.pW;
+  mostrar();
+}
+svg.addEventListener('pointerdown', aoTocar);
+svg.addEventListener('pointermove', (ev) => { if (ev.pointerType === 'mouse' || ev.buttons || ev.pressure > 0) aoTocar(ev); });
+svg.addEventListener('pointerleave', () => { toque = null; mostrar(); });
+document.addEventListener('pointerdown', (ev) => { if (toque != null && !svg.contains(ev.target)) { toque = null; mostrar(); } });
+
+window.addEventListener('resize', mostrar);
+setInterval(() => { if (toque == null && !gravando) mostrar(); }, 30000);           // o "agora" anda sozinho
+document.addEventListener('visibilitychange', () => {                 // voltou para a tela: lê de novo
+  if (!document.hidden && guarda.chave && !rascunho && !gravando && (lidoEm == null || Date.now() - lidoEm > 60000)) atualizar();
+});
+abrir();
+</script>
+</body>
+</html>
