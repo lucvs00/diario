@@ -104,6 +104,25 @@
   .esqueleto{height:14px;border-radius:7px;background:var(--line);margin-bottom:12px}
   @media (prefers-reduced-motion: no-preference){ .esqueleto{animation:pulsa 1.2s ease-in-out infinite alternate} }
   @keyframes pulsa{from{opacity:.45}to{opacity:1}}
+
+  /* As marcas do dia (cel-0.3) */
+  .hoje{margin-bottom:28px}
+  .hoje .cab2{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+  .hoje .cab2 span{font-size:13px;color:var(--text-secondary)}
+  .marcas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+  .marcas button{background:var(--surface-1);border:1px solid var(--line);border-radius:12px;padding:10px 4px 8px;min-height:60px;font-size:15px;font-weight:500;line-height:1.25}
+  .marcas button small{display:block;font-size:12px;font-weight:400;color:var(--text-secondary);font-variant-numeric:tabular-nums;min-height:15px;margin-top:2px}
+  .marcas button.tem{border-color:var(--series-1)}
+  .marcas button.tem small{color:var(--series-1)}
+  .grupo textarea{display:block;width:100%;background:var(--page);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:16px;color:inherit;resize:vertical}
+  .painel h3{font-size:17px;font-weight:650;margin-bottom:14px}
+  .doses .q small{font-weight:400;color:var(--text-secondary);font-size:14px}
+  .semana{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px;font-variant-numeric:tabular-nums;text-align:center}
+  .semana th{font-weight:400;color:var(--text-secondary);padding:2px 0 6px}
+  .semana td{padding:7px 0;border-top:1px solid var(--line)}
+  .semana th:first-child,.semana td:first-child{text-align:left;width:4.4em;color:var(--text-secondary)}
+  .semana .hj{font-weight:650;color:var(--text-primary)}
+  .semana .nada{color:var(--text-faint)}
 </style>
 </head>
 <body>
@@ -140,6 +159,26 @@
     </div>
 
     <div id="conteudo" hidden>
+      <!-- As marcas do dia: um toque abre o painel, com "agora" já escolhido -->
+      <div class="hoje">
+        <div class="cab2"><h2>Hoje</h2><span id="hojeData"></span></div>
+        <div class="marcas" id="marcas"></div>
+        <p class="feito" id="feitoMarca" hidden></p>
+        <div class="cartao painel" id="painelMarca" hidden>
+          <h3 id="tituloMarca"></h3>
+          <div class="grupo" id="grupoOque"><span class="rot">O quê</span><div class="seg" id="segOque"></div></div>
+          <div class="grupo"><span class="rot">Quando</span><div class="seg" id="segQuandoM"></div>
+            <input id="inHoraM" type="time" aria-label="Horário em que aconteceu" hidden></div>
+          <div class="grupo" id="grupoDeitei"><span class="rot">Que horas deitei, mais ou menos (opcional)</span>
+            <input id="inDeitei" type="time" aria-label="Horário em que deitei"></div>
+          <div class="grupo" id="grupoTexto"><span class="rot" id="rotTexto"></span>
+            <textarea id="inTexto" rows="3" maxlength="2000" aria-labelledby="rotTexto"></textarea></div>
+          <div class="aviso" id="erroMarca" hidden></div>
+          <button class="botao cheio" id="btConfirmarM"></button>
+          <button class="quieto" id="btCancelarM">Cancelar</button>
+        </div>
+      </div>
+
       <div class="ultima">
         <div class="rotulo">Última dose</div>
         <h1 id="ultQual"></h1>
@@ -176,11 +215,20 @@
       <h2>Doses das últimas 24 h</h2>
       <ul class="doses" id="doses"></ul>
       <p class="vazio" id="semDoses" hidden>Nenhuma dose nas últimas 24 h.</p>
+
+      <h2>Marcas de hoje</h2>
+      <ul class="doses" id="listaMarcas"></ul>
+      <p class="vazio" id="semMarcas" hidden>Nenhuma marca hoje.</p>
+
+      <div class="cartao">
+        <div class="cab"><span class="t">A semana</span><span class="leitura" id="resumoSemana"></span></div>
+        <table class="semana" id="semana"></table>
+      </div>
     </div>
 
     <div class="pe">
       <div class="linha"><span id="lido"></span><button class="botao" id="btAtualizar">Atualizar</button></div>
-      <p>Curva de modelo, com parâmetros médios. O confiável é o tempo (quando sobe, quando cai), não o valor. Aqui só se registra dose; o resto continua pelo computador.</p>
+      <p>Curva de modelo, com parâmetros médios. O confiável é o tempo (quando sobe, quando cai), não o valor. O dia vira às 6h: o que acontece de madrugada conta no dia anterior. Aqui se registram a dose e as marcas do dia; o resto continua pelo computador.</p>
     </div>
   </section>
 
@@ -188,7 +236,7 @@
 
 <script>
 'use strict';
-const VERSAO = 'cel-0.2';
+const VERSAO = 'cel-0.3';
 
 /* ---------- Modelo: o mesmo da tela do computador (v1.5.0) ----------
    Um compartimento, absorção e eliminação de primeira ordem.
@@ -269,7 +317,7 @@ const guarda = {
   get repo() { return localStorage.getItem('diario.repo') || ''; },
   get chave() { return localStorage.getItem('diario.chave') || ''; },
   salvar(repo, chave) { localStorage.setItem('diario.repo', repo); localStorage.setItem('diario.chave', chave); },
-  esquecer() { localStorage.removeItem('diario.repo'); localStorage.removeItem('diario.chave'); },
+  esquecer() { localStorage.removeItem('diario.repo'); localStorage.removeItem('diario.chave'); localStorage.removeItem('diario.marcas'); },
 };
 class Falha extends Error { constructor(tipo, msg) { super(msg); this.tipo = tipo; } }
 async function pedir(caminho, cru) {
@@ -287,18 +335,22 @@ async function pedir(caminho, cru) {
   return cru ? r.text() : r.json();
 }
 const formasVistas = new Set();
+const ehDose = (e) => e.tipo === 'dose' && typeof e.forma === 'string' && typeof e.mg === 'number' && e.mg > 0;
+// Devolve todos os eventos do mês, cada um com ms (o t em milissegundos). As doses saem daqui; o resto são as marcas do dia.
 async function lerMes(am) {
   const txt = await pedir('/contents/dados/' + am + '.jsonl', true);
   if (txt == null) return null;
-  const doses = [];
+  const lidos = [];
   for (const l of txt.split(/\r?\n/)) {
     if (!l.trim()) continue;
     let e; try { e = JSON.parse(l); } catch { continue; }
+    if (!e || typeof e !== 'object' || typeof e.tipo !== 'string') continue;
     const ms = Date.parse(e.t);
-    if (e.tipo === 'dose' && typeof e.forma === 'string' && typeof e.mg === 'number' && e.mg > 0 && !Number.isNaN(ms))
-      { doses.push({ id: e.id, ms, forma: e.forma, mg: e.mg }); formasVistas.add(e.forma); }
+    if (Number.isNaN(ms)) continue;
+    e.ms = ms; lidos.push(e);
+    if (ehDose(e)) formasVistas.add(e.forma);
   }
-  return doses;
+  return lidos;
 }
 /* ---------- Escrita: acrescenta ou tira uma linha do arquivo do mês, como o servidor do computador faz ---------- */
 const deB64 = (b) => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, '')), (c) => c.charCodeAt(0)));
@@ -357,18 +409,91 @@ async function apagarDose(d) {
 }
 
 const anoMes = (d) => d.getFullYear() + '-' + p2(d.getMonth() + 1);
-async function lerDoses() {
+async function lerBase() {
   const hoje = new Date(), antes = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
   const atual = await lerMes(anoMes(hoje));
-  let doses = atual || [];
-  // O mês anterior entra nos dois primeiros dias (a curva olha 40 h para trás) ou se este mês não tem dose.
-  if (hoje.getDate() <= 2 || !doses.length) {
+  let todos = atual || [];
+  // O mês anterior entra nos oito primeiros dias (a semana olha 7 dias para trás; a curva, 40 h) ou se este mês não tem dose.
+  if (hoje.getDate() <= 8 || !todos.some(ehDose)) {
     const anterior = await lerMes(anoMes(antes));
     if (atual == null && anterior == null && (await pedir('', false)) == null)
       throw new Falha('repositorio', 'Não achei o repositório "' + guarda.repo + '" com essa chave. Confira o nome e se a chave foi criada para ele.');
-    doses = doses.concat(anterior || []);
+    todos = todos.concat(anterior || []);
   }
-  return doses.sort((a, b) => a.ms - b.ms);
+  return todos.sort((a, b) => a.ms - b.ms);
+}
+const dosesDe = (evs) => evs.filter(ehDose).map((e) => ({ id: e.id, ms: e.ms, forma: e.forma, mg: e.mg }));
+
+/* ---------- Marcas do dia: o que a base guarda ----------
+   levantei e deitei moram no evento sono do dia em que acordou (um por dia; o toque cria ou completa a linha);
+   as outras marcas vêm de config/marcas.json, na base: este código é público e não diz o que se marca.
+   O dia vira às 6h: o que acontece de madrugada conta no dia anterior. */
+const CORTE = 6 * 3600000;
+const diaDe = (ms) => isoLocal(ms).slice(0, 10);
+const diaLogico = (ms) => diaDe(ms - CORTE);
+const maisDias = (dia, n) => { const [a, m, d] = dia.split('-').map(Number); return diaDe(new Date(a, m - 1, d + n, 12).getTime()); };
+const meioDia = (dia) => { const [a, m, d] = dia.split('-').map(Number); return isoLocal(new Date(a, m - 1, d, 12).getTime()); };
+const ddmm = (t) => t.slice(8, 10) + '/' + t.slice(5, 7);
+const semMs = (e) => { const { ms, ...resto } = e; return resto; };
+function resumoEv(e) {
+  const quandoFoi = ddmm(e.t) + ' ' + e.t.slice(11, 16);
+  if (e.tipo === 'sono') return 'sono do dia ' + ddmm(e.dia);
+  return [e.tipo, e.tag, e.oque].filter(Boolean).join(' ') + ' · ' + quandoFoi;
+}
+async function acrescentar(ev) {
+  await alterarMes(ev.t.slice(0, 7), (texto) => {
+    const linhas = linhasDe(texto);
+    while (linhas.some((l) => l.includes('"id":"' + ev.id + '"'))) ev.id = novoId();
+    return linhas.concat([JSON.stringify(ev)]).join('\n') + '\n';
+  }, 'registro: ' + resumoEv(ev));
+}
+// mudar(atual) recebe a linha como está no GitHub agora e devolve a nova, ou null para tirar a linha.
+async function trocarLinha(am, id, mudar, mensagem) {
+  await alterarMes(am, (texto) => {
+    const linhas = linhasDe(texto), i = linhas.findIndex((l) => { try { return JSON.parse(l).id === id; } catch { return false; } });
+    if (i < 0) throw new Falha('sumiu', 'Esse registro não está mais na base: alguém já apagou.');
+    const novo = mudar(JSON.parse(linhas[i]));
+    if (novo) linhas[i] = JSON.stringify(novo); else linhas.splice(i, 1);
+    return linhas.length ? linhas.join('\n') + '\n' : '';
+  }, mensagem);
+}
+const emOrdem = (s) => ({ id: s.id, t: s.levantei || meioDia(s.dia), reg: s.reg, tipo: 'sono', dia: s.dia, deitei: s.deitei, alarme: s.alarme, levantei: s.levantei, acordei: s.acordei, v: s.v });
+const sonoDoDia = (dia) => eventos.find((e) => e.tipo === 'sono' && e.dia === dia);
+// O sono é do dia em que acordou: levantei às 10h do dia 23 e deitei às 3h do dia 23 (ou 23h do dia 22) são do dia 23.
+const diaDoSono = (campo, ms) => campo === 'levantei' ? diaDe(ms) : diaDe(ms + 12 * 3600000);
+async function marcarSono(campo, ms, deiteiMs) {
+  const dia = diaDoSono(campo, ms), existente = sonoDoDia(dia);
+  const muda = (s) => { s[campo] = isoLocal(ms); if (deiteiMs != null && !s.deitei) s.deitei = isoLocal(deiteiMs); return emOrdem(s); };
+  if (existente) {
+    let final;
+    await trocarLinha(existente.t.slice(0, 7), existente.id, (atual) => (final = muda(atual)), 'corrige: sono do dia ' + ddmm(dia));
+    for (const k of Object.keys(existente)) delete existente[k];
+    Object.assign(existente, final, { ms: Date.parse(final.t) });
+  } else {
+    const ev = muda({ id: novoId(), reg: isoLocal(Date.now()), dia, v: VERSAO });
+    await acrescentar(ev);
+    eventos.push({ ...ev, ms: Date.parse(ev.t) });
+  }
+}
+async function tirarDoSono(s, campo) {
+  const sobra = campo === 'levantei' ? s.deitei : s.levantei;
+  let final = null;
+  await trocarLinha(s.t.slice(0, 7), s.id, (atual) => {
+    delete atual[campo];
+    return (final = atual.deitei || atual.levantei ? emOrdem(atual) : null);
+  }, (sobra ? 'corrige: ' : 'apaga: ') + 'sono do dia ' + ddmm(s.dia));
+  if (!final) { eventos = eventos.filter((e) => e !== s); return; }
+  for (const k of Object.keys(s)) delete s[k];
+  Object.assign(s, final, { ms: Date.parse(final.t) });
+}
+async function gravarMarca(campos, ms) {
+  const ev = { id: novoId(), t: isoLocal(ms), reg: isoLocal(Date.now()), ...campos, v: VERSAO };
+  await acrescentar(ev);
+  eventos.push({ ...ev, ms });
+}
+async function apagarMarca(e) {
+  await trocarLinha(e.t.slice(0, 7), e.id, () => null, 'apaga: ' + resumoEv(e));
+  eventos = eventos.filter((x) => x !== e);
 }
 
 /* ---------- Gráfico ---------- */
@@ -444,7 +569,7 @@ function desenhar(doses, agora, a, sim) {
 function leitura(rot, c, depois) { const b = document.createElement('b'); b.textContent = num(c); $('leitura').replaceChildren(rot + '  ', b, depois || ''); }
 
 /* ---------- Tela ---------- */
-let doses = [], lidoEm = null, lidoMs = null, lendo = false;
+let doses = [], eventos = [], lidoEm = null, lidoMs = null, lendo = false;
 function mostrar() {
   if (lidoEm == null) return;
   const agora = Date.now(), a = analisar(doses, agora);
@@ -478,6 +603,7 @@ function mostrar() {
     li.append(x); ul.append(li);
   }
   $('semDoses').hidden = dia.length > 0; ul.hidden = dia.length === 0;
+  pintarHoje(agora); pintarSemana(agora);
   $('lido').textContent = 'Lido do GitHub às ' + hora(lidoEm) + ', em ' + (lidoMs / 1000).toFixed(1).replace('.', ',') + ' s';
 }
 async function atualizar() {
@@ -486,7 +612,8 @@ async function atualizar() {
   if (lidoEm == null) { $('carregando').hidden = false; $('conteudo').hidden = true; }
   const ini = performance.now();
   try {
-    doses = await lerDoses();
+    const [lidos] = await Promise.all([lerBase(), lerConfig()]);
+    eventos = lidos; doses = dosesDe(eventos);
     lidoMs = performance.now() - ini; lidoEm = Date.now();
     $('carregando').hidden = true; $('conteudo').hidden = false;
     mostrar();
@@ -514,7 +641,7 @@ $('btEntrar').onclick = () => {
 };
 $('btChave').onclick = () => {
   if (!confirm('Apagar a chave deste aparelho? Para voltar a ler, será preciso colar uma chave de novo.')) return;
-  guarda.esquecer(); doses = []; lidoEm = null; abrir();
+  guarda.esquecer(); doses = []; eventos = []; lidoEm = null; abrir();
 };
 $('btAtualizar').onclick = atualizar;
 
@@ -582,6 +709,7 @@ $('btConfirmar').onclick = async () => {
   try {
     d.id = await gravarDose(d);
     doses.push(d); doses.sort((x, y) => x.ms - y.ms);
+    eventos.push({ id: d.id, ms: d.ms, t: isoLocal(d.ms), tipo: 'dose', forma: d.forma, mg: d.mg });
     gravando = false; fecharPainel();
     $('feito').textContent = 'Gravado na base: ' + qual(d) + ' ' + quando(d.ms, Date.now()) + '.'; $('feito').hidden = false;
   } catch (e) { gravando = false; erroEm($('erroReg'), e); mostrar(); }
@@ -591,8 +719,177 @@ async function pedirApagar(d) {
   gravando = true; $('erro').hidden = true;
   try {
     await apagarDose(d);
-    doses = doses.filter((x) => x !== d);
+    doses = doses.filter((x) => x !== d); eventos = eventos.filter((x) => x.id !== d.id);
     $('feito').textContent = 'Apagado da base: ' + qual(d) + ' ' + quando(d.ms, Date.now()) + '.'; $('feito').hidden = false;
+  } catch (e) { const b = document.createElement('b'); b.textContent = 'Não apaguei'; erroEm($('erro'), e); $('erro').prepend(b); }
+  gravando = false; mostrar();
+}
+
+/* ---------- Marcas do dia: a tela ----------
+   Levantei e Deitei são fixas (moram no sono). As outras vêm de config/marcas.json, lido da base com a chave e
+   guardado neste aparelho: cada uma diz o rótulo, o que grava e como aparece. Sem o arquivo, ficam só as fixas. */
+let marca = null;
+const FIXAS = { levantei: { id: 'levantei', rot: 'Levantei', verbo: 'levantei' }, deitei: { id: 'deitei', rot: 'Deitei', verbo: 'deitei' } };
+let CONFIG = { marcas: [], semana: ['levantei', 'dose', 'deitei'] };
+const configValida = (c) => c && Array.isArray(c.marcas) && c.marcas.every((m) => m && typeof m.id === 'string' && (FIXAS[m.id] || (m.grava && typeof m.grava.tipo === 'string' && typeof m.rot === 'string')));
+try { const c = JSON.parse(localStorage.getItem('diario.marcas') || 'null'); if (configValida(c)) CONFIG = c; } catch {}
+async function lerConfig() {
+  const txt = await pedir('/contents/config/marcas.json', true);
+  if (txt == null) return;
+  try {
+    const c = JSON.parse(txt);
+    if (!configValida(c) || JSON.stringify(c) === JSON.stringify(CONFIG)) return;
+    CONFIG = c; localStorage.setItem('diario.marcas', JSON.stringify(c));
+    if (!marca) $('marcas').replaceChildren();
+  } catch {}
+}
+function marcasDaTela() {
+  const lista = CONFIG.marcas.map((m) => FIXAS[m.id] || { verbo: m.rot.toLowerCase(), ...m });
+  for (const k of ['deitei', 'levantei']) if (!lista.some((m) => m.id === k)) k === 'levantei' ? lista.unshift(FIXAS[k]) : lista.push(FIXAS[k]);
+  return lista;
+}
+const definicao = (id) => marcasDaTela().find((m) => m.id === id);
+const casa = (m, e) => !!m.grava && Object.keys(m.grava).every((k) => e[k] === m.grava[k]);
+const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const diaDaSemana = (dia) => { const [a, m, d] = dia.split('-').map(Number); return SEMANA[new Date(a, m - 1, d, 12).getDay()]; };
+const doDia = (dia) => eventos.filter((e) => e.tipo !== 'sono' && diaLogico(e.ms) === dia);
+function pintarHoje(agora) {
+  const L = diaLogico(agora), hoje = doDia(L), sHoje = sonoDoDia(L), sNoite = sonoDoDia(maisDias(L, 1)), tela = marcasDaTela();
+  $('hojeData').textContent = diaDaSemana(L) + ' ' + ddmm(L);
+  const sub = (m) => {
+    if (m.id === 'levantei') return sHoje && sHoje.levantei ? hora(Date.parse(sHoje.levantei)) : '';
+    if (m.id === 'deitei') return sNoite && sNoite.deitei ? hora(Date.parse(sNoite.deitei)) : '';
+    const evs = hoje.filter((e) => casa(m, e)); if (!evs.length) return '';
+    if (m.resumo === 'conta') return evs.length + '× · ' + hora(evs.at(-1).ms);
+    if (m.resumo === 'quantas') return evs.length + (evs.length === 1 ? ' nota' : ' notas');
+    if (m.resumo === 'ultima') return hora(evs.at(-1).ms);
+    return hora(evs[0].ms) + (evs.length > 1 ? ' · ' + evs.length + '×' : '');
+  };
+  // Os botões nascem uma vez; depois só muda a linha de baixo, para o toque não cair num botão que acabou de ser trocado.
+  if (!$('marcas').children.length) $('marcas').replaceChildren(...tela.map((m) => {
+    const b = document.createElement('button'); b.dataset.marca = m.id;
+    b.append(m.rot, document.createElement('small'));
+    b.onclick = () => abrirMarca(m.id); return b;
+  }));
+  for (const b of $('marcas').children) { const m = definicao(b.dataset.marca), s = m ? sub(m) : ''; b.className = s ? 'tem' : ''; b.lastChild.textContent = s; }
+  // A lista do dia: o que esta página sabe marcar, e as notas. O sono aparece pelos seus dois horários.
+  const itens = [];
+  for (const e of hoje) {
+    const m = tela.find((x) => casa(x, e));
+    if (!m && e.tipo !== 'nota') continue;
+    itens.push({ ms: e.ms, rot: m ? [m.verbo, m.opcoes ? e.oque : ''].filter(Boolean).join(' ') : 'nota ' + (e.tag || ''), det: e.texto || e.nota || '', apagar: () => apagarMarca(e) });
+  }
+  if (sHoje && sHoje.deitei) itens.push({ ms: Date.parse(sHoje.deitei), rot: 'deitei', det: 'a noite passada', apagar: () => tirarDoSono(sHoje, 'deitei') });
+  if (sHoje && sHoje.levantei) itens.push({ ms: Date.parse(sHoje.levantei), rot: 'levantei', det: '', apagar: () => tirarDoSono(sHoje, 'levantei') });
+  if (sNoite && sNoite.deitei) itens.push({ ms: Date.parse(sNoite.deitei), rot: 'deitei', det: '', apagar: () => tirarDoSono(sNoite, 'deitei') });
+  itens.sort((a, b) => b.ms - a.ms);
+  const ul = $('listaMarcas'); ul.replaceChildren();
+  for (const it of itens) {
+    const li = document.createElement('li'), q = Object.assign(document.createElement('span'), { className: 'q', textContent: it.rot });
+    if (it.det) q.append(Object.assign(document.createElement('small'), { textContent: ' · ' + (it.det.length > 140 ? it.det.slice(0, 140) + '…' : it.det) }));
+    const x = Object.assign(document.createElement('button'), { className: 'x', textContent: '×' });
+    x.setAttribute('aria-label', 'Apagar ' + it.rot + ' das ' + hora(it.ms));
+    x.onclick = () => pedirApagarMarca(it);
+    li.append(Object.assign(document.createElement('span'), { className: 'h', textContent: hora(it.ms) }), q, document.createElement('span'), x);
+    ul.append(li);
+  }
+  $('semMarcas').hidden = itens.length > 0; ul.hidden = itens.length === 0;
+  if (marca) rotuloMarca();
+}
+// A semana: os sete dias até hoje, lado a lado. É a parte que devolve o que foi marcado.
+function pintarSemana(agora) {
+  const L = diaLogico(agora), dias = [...Array(7)].map((_, i) => maisDias(L, i - 6)), tela = marcasDaTela();
+  const ordem = Array.isArray(CONFIG.semana) && CONFIG.semana.length ? CONFIG.semana : ['levantei', 'dose', 'deitei'];
+  const valor = (id, d) => {
+    if (id === 'levantei') { const s = sonoDoDia(d); return s && s.levantei ? hora(Date.parse(s.levantei)) : ''; }
+    if (id === 'deitei') { const s = sonoDoDia(maisDias(d, 1)); return s && s.deitei ? hora(Date.parse(s.deitei)) : ''; }
+    const evs = doDia(d);
+    if (id === 'dose') { const e = evs.find(ehDose); return e ? hora(e.ms) : ''; }
+    const m = tela.find((x) => x.id === id), meus = m ? evs.filter((e) => casa(m, e)) : [];
+    if (!meus.length) return '';
+    return m.naSemana === 'conta' ? String(meus.length) : m.naSemana === 'sim' ? 'sim' : hora(meus[0].ms);
+  };
+  const rotulo = (id) => id === 'dose' ? '1ª dose' : FIXAS[id] ? id : ((tela.find((x) => x.id === id) || {}).linha || id);
+  const celula = (tag, texto, classe) => Object.assign(document.createElement(tag), { textContent: texto, className: classe || '' });
+  const cab = document.createElement('tr'); cab.append(celula('th', ''));
+  dias.forEach((d, i) => cab.append(celula('th', diaDaSemana(d), i === 6 ? 'hj' : '')));
+  const linhas = ordem.filter((id) => id === 'dose' || FIXAS[id] || tela.some((x) => x.id === id)).map((id) => {
+    const tr = document.createElement('tr'); tr.append(celula('td', rotulo(id)));
+    dias.forEach((d, i) => { const v = valor(id, d); tr.append(celula('td', v || '·', (v ? '' : 'nada') + (i === 6 ? ' hj' : ''))); });
+    return tr;
+  });
+  $('semana').replaceChildren(cab, ...linhas);
+  const n = dias.filter((d) => valor('levantei', d)).length;
+  const b = document.createElement('b'); b.textContent = n + ' de 7';
+  $('resumoSemana').replaceChildren('manhã marcada em ', b);
+}
+function quandoMarca(agora) {
+  if (marca.min != null) return agora - marca.min * 60000;
+  const v = $('inHoraM').value; if (!v) return agora;
+  const [h, m] = v.split(':').map(Number), d = new Date(agora); d.setHours(h, m, 0, 0);
+  return d.getTime() > agora + 60000 ? d.getTime() - 86400000 : d.getTime(); // horário à frente = foi ontem
+}
+function pintarPainelMarca() {
+  const def = marca.def, agora = Date.now(), ms = quandoMarca(agora);
+  $('tituloMarca').textContent = def.rot;
+  $('grupoOque').hidden = !def.opcoes;
+  if (def.opcoes) botoes($('segOque'), def.opcoes.map((o) => [o, o]), marca.oque, (v) => { marca.oque = v; pintarPainelMarca(); });
+  botoes($('segQuandoM'), QUANDO, marca.min, (v) => {
+    marca.min = v;
+    if (v == null && !$('inHoraM').value) $('inHoraM').value = hora(Date.now());
+    pintarPainelMarca();
+  });
+  $('inHoraM').hidden = marca.min != null;
+  // Ao levantar, se a noite ainda não tem hora de deitar, o painel oferece o campo: é o que fecha a noite esquecida.
+  const s = def.id === 'levantei' ? sonoDoDia(diaDoSono('levantei', ms)) : null;
+  $('grupoDeitei').hidden = def.id !== 'levantei' || !!(s && s.deitei);
+  $('grupoTexto').hidden = !def.texto;
+  if (def.texto) $('rotTexto').textContent = def.texto;
+  rotuloMarca();
+}
+// Só o botão de confirmar: é o que muda quando o "agora" anda, sem refazer os botões que o dedo pode estar tocando.
+function rotuloMarca() {
+  const agora = Date.now(), bt = $('btConfirmarM');
+  bt.disabled = gravando;
+  bt.textContent = gravando ? 'Gravando…' : 'Registrar: ' + marca.def.verbo + ' ' + quando(quandoMarca(agora), agora);
+}
+function abrirMarca(id) {
+  const def = definicao(id);
+  if (gravando || !def) return;
+  marca = { def, min: 0, oque: def.opcoes ? def.opcoes[0] : undefined };
+  $('inHoraM').value = ''; $('inDeitei').value = ''; $('inTexto').value = '';
+  $('erroMarca').hidden = true; $('feitoMarca').hidden = true;
+  $('painelMarca').hidden = false; $('marcas').hidden = true;
+  pintarPainelMarca();
+  if (def.obrigatorio) $('inTexto').focus();
+}
+function fecharMarca() { marca = null; $('painelMarca').hidden = true; $('marcas').hidden = false; $('erroMarca').hidden = true; mostrar(); }
+$('btCancelarM').onclick = fecharMarca;
+$('inHoraM').oninput = () => { if (marca) pintarPainelMarca(); };
+$('btConfirmarM').onclick = async () => {
+  if (gravando || !marca) return;
+  const def = marca.def, agora = Date.now(), ms = quandoMarca(agora), texto = $('inTexto').value.trim();
+  if (def.obrigatorio && !texto) { $('erroMarca').textContent = 'Escreva a nota antes de registrar.'; $('erroMarca').hidden = false; return; }
+  let deiteiMs = null;
+  if (def.id === 'levantei' && !$('grupoDeitei').hidden && $('inDeitei').value) {
+    const [h, m] = $('inDeitei').value.split(':').map(Number), d = new Date(ms); d.setHours(h, m, 0, 0);
+    deiteiMs = d.getTime() > ms ? d.getTime() - 86400000 : d.getTime(); // deitou antes de levantar: horário à frente foi na véspera
+  }
+  gravando = true; $('erroMarca').hidden = true; pintarPainelMarca();
+  try {
+    if (FIXAS[def.id]) await marcarSono(def.id, ms, deiteiMs);
+    else await gravarMarca({ ...def.grava, ...(def.opcoes ? { oque: marca.oque } : {}), ...(texto && def.campoTexto ? { [def.campoTexto]: texto } : {}) }, ms);
+    eventos.sort((x, y) => x.ms - y.ms);
+    gravando = false; fecharMarca();
+    $('feitoMarca').textContent = 'Gravado na base: ' + def.verbo + ' ' + quando(ms, Date.now()) + '.'; $('feitoMarca').hidden = false;
+  } catch (e) { gravando = false; erroEm($('erroMarca'), e); pintarPainelMarca(); }
+};
+async function pedirApagarMarca(it) {
+  if (gravando || !confirm('Apagar da base?\n\n' + it.rot + ' ' + quando(it.ms, Date.now()))) return;
+  gravando = true; $('erro').hidden = true;
+  try {
+    await it.apagar();
+    $('feitoMarca').textContent = 'Apagado da base: ' + it.rot + ' ' + quando(it.ms, Date.now()) + '.'; $('feitoMarca').hidden = false;
   } catch (e) { const b = document.createElement('b'); b.textContent = 'Não apaguei'; erroEm($('erro'), e); $('erro').prepend(b); }
   gravando = false; mostrar();
 }
@@ -612,7 +909,7 @@ document.addEventListener('pointerdown', (ev) => { if (toque != null && !svg.con
 window.addEventListener('resize', mostrar);
 setInterval(() => { if (toque == null && !gravando) mostrar(); }, 30000);           // o "agora" anda sozinho
 document.addEventListener('visibilitychange', () => {                 // voltou para a tela: lê de novo
-  if (!document.hidden && guarda.chave && !rascunho && !gravando && (lidoEm == null || Date.now() - lidoEm > 60000)) atualizar();
+  if (!document.hidden && guarda.chave && !rascunho && !marca && !gravando && (lidoEm == null || Date.now() - lidoEm > 60000)) atualizar();
 });
 abrir();
 </script>
